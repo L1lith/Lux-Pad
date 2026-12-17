@@ -12,7 +12,7 @@ test("createLuxPad validates options, definitions and navigator support", () => 
 	assert.throws(() => createLuxPad({ navigator, definitions: [{ type: "missing match" }] }), /match/)
 	assert.throws(
 		() => createLuxPad({ navigator, definitions: [{ match: /x/ }] }),
-		/type must be a string/,
+		/type must be a non-empty string/,
 	)
 })
 

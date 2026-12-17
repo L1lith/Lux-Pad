@@ -1,4 +1,5 @@
-import { parseGameControllerDB, parseMappingString } from "./parser.js"
+import { parseMappingString } from "./parser.js"
+import { normalizeDatabase } from "./database.js"
 
 const databaseIndexes = new WeakMap()
 
@@ -68,44 +69,15 @@ function getDatabaseIndex(database) {
 	if (!database) return null
 	const canCache = typeof database === "object"
 	if (canCache && databaseIndexes.has(database)) return databaseIndexes.get(database)
-	let rows = []
-	if (typeof database === "string") {
-		rows = parseGameControllerDB(database).map(entry => ({
-			guid: entry.guid,
-			name: entry.name,
-			platform: entry.platform,
-			mapString: entry.mapString,
-		}))
-	} else if (Array.isArray(database)) {
-		rows = database
-			.map(entry => {
-				if (!entry || typeof entry !== "object") return null
-				const guid = String(entry.guid ?? "").toLowerCase()
-				if (!/^[0-9a-f]{32}$/.test(guid)) return null
-				return {
-					guid,
-					name: String(entry.name ?? ""),
-					platform: String(entry.platform ?? ""),
-					mapString:
-						typeof entry.mapString === "string"
-							? entry.mapString
-							: entry.mapping && typeof entry.mapping === "string"
-								? entry.mapping
-								: "",
-				}
-			})
-			.filter(Boolean)
-	} else if (Array.isArray(database.rows) && Array.isArray(database.maps)) {
-		const { rows: compactRows, names, maps, platforms } = database
-		rows = compactRows.map(row => ({
-			guid: row[0],
-			name: names[row[1]] ?? "",
-			platform: platforms?.[row[2]] ?? "",
-			mapString: maps[row[3]] ?? "",
-		}))
-	} else {
-		throw new Error("Unsupported controller database format")
-	}
+	const normalized = normalizeDatabase(database)
+	if (!normalized) return null
+	const { rows: compactRows, names, maps, platforms } = normalized
+	const rows = compactRows.map(row => ({
+		guid: row[0],
+		name: names[row[1]] ?? "",
+		platform: platforms[row[2]] ?? "",
+		mapString: maps[row[3]] ?? "",
+	}))
 	const index = {
 		rows,
 		byGuid: new Map(),

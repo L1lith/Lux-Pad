@@ -124,8 +124,7 @@ export function parseGameControllerDB(text) {
 	return entries
 }
 
-export function generateCompactDatabase(text, meta = {}) {
-	const entries = parseGameControllerDB(text)
+export function compactEntries(entries, meta = {}) {
 	const platforms = []
 	const platformIndex = new Map()
 	const names = []
@@ -155,9 +154,6 @@ export function generateCompactDatabase(text, meta = {}) {
 	}
 	return {
 		meta: {
-			source: "https://github.com/mdqinc/SDL_GameControllerDB",
-			format: "SDL 2.0.16",
-			license: "zlib",
 			rows: rows.length,
 			uniqueMappings: maps.length,
 			...meta,
@@ -167,4 +163,13 @@ export function generateCompactDatabase(text, meta = {}) {
 		maps,
 		rows,
 	}
+}
+
+export function generateCompactDatabase(text, meta = {}) {
+	return compactEntries(parseGameControllerDB(text), {
+		source: "https://github.com/mdqinc/SDL_GameControllerDB",
+		format: "SDL 2.0.16",
+		license: "zlib",
+		...meta,
+	})
 }

@@ -1,6 +1,6 @@
 import { STANDARD_MAPPING } from "./canonical.js"
 import { createFingerprint, detectPlatform, parseGamepadId, resolveSdlMapping } from "../sdl/matcher.js"
-import { BUILTIN_DEFINITIONS } from "../controllers/builtins.js"
+import { parseControllerDefinitions } from "../controllers/definitions.js"
 
 function matchesDefinition(definition, id) {
 	if (!definition || typeof definition !== "object") return false
@@ -13,25 +13,13 @@ function matchesDefinition(definition, id) {
 	return false
 }
 
-function validateDefinition(definition) {
-	if (typeof definition !== "object" || definition === null)
-		throw new Error("Controller definition must be an object")
-	if (typeof definition.type !== "string" || definition.type.length === 0)
-		throw new Error("Controller definition type must be a string")
-	if (
-		typeof definition.match !== "string" &&
-		!(definition.match instanceof RegExp)
-	)
-		throw new Error("Controller definition match must be a string or RegExp")
-	return definition
-}
-
 export function resolveControllerDescriptor({
 	gamepad,
 	database = null,
-	definitions = BUILTIN_DEFINITIONS,
+	definitions = [],
 	platform = "",
 	navigatorImpl = null,
+	standardMapping = true,
 }) {
 	const fingerprint = parseGamepadId(gamepad.id)
 	const detectedPlatform = platform || detectPlatform(navigatorImpl)
@@ -45,7 +33,7 @@ export function resolveControllerDescriptor({
 		features: builtin?.features ?? null,
 		extraButtons: builtin?.extraButtons ?? null,
 	}
-	if (gamepad.mapping === "standard") {
+	if (standardMapping && gamepad.mapping === "standard") {
 		return {
 			...common,
 			mapping: STANDARD_MAPPING,
@@ -102,9 +90,5 @@ export function resolveControllerDescriptor({
 }
 
 export function normalizeDefinitions(definitions) {
-	if (!definitions) return BUILTIN_DEFINITIONS
-	if (!Array.isArray(definitions)) throw new Error("Definitions must be an array")
-	return definitions.map(validateDefinition)
+	return parseControllerDefinitions(definitions)
 }
-
-export { BUILTIN_DEFINITIONS }

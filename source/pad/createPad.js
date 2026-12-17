@@ -1,7 +1,8 @@
 import { DIGITAL_INPUTS, isDigitalInput } from "../input/canonical.js"
 import { cloneBinding } from "../input/bindings.js"
 import { evalDigital, evaluateInput, getDPad, getStick, readRawButton } from "../input/evaluate.js"
-import { BUILTIN_DEFINITIONS, normalizeDefinitions, resolveControllerDescriptor } from "../input/resolve.js"
+import { normalizeDefinitions, resolveControllerDescriptor } from "../input/resolve.js"
+import { normalizeDatabase } from "../sdl/database.js"
 import { readGamepads } from "./snapshot.js"
 import { setControllerInternal } from "./internal.js"
 import { abortError, deepEqual } from "../utils.js"
@@ -700,10 +701,9 @@ export function createLuxPad(options = {}) {
 	if (!navigatorImpl || typeof navigatorImpl.getGamepads !== "function")
 		throw new Error("Your browser does not support the Gamepad API.")
 	const windowImpl = options.window ?? globalThis.window ?? null
-	let database = options.database ?? null
-	let definitions = options.definitions
-		? [...normalizeDefinitions(options.definitions), ...BUILTIN_DEFINITIONS]
-		: BUILTIN_DEFINITIONS
+	let database = normalizeDatabase(options.database ?? null)
+	const definitions = normalizeDefinitions(options.definitions)
+	const standardMapping = options.standardMapping !== false
 	const sampleInterval =
 		Number.isFinite(options.sampleInterval)
 			? Math.max(0, options.sampleInterval)
@@ -774,6 +774,7 @@ export function createLuxPad(options = {}) {
 			definitions,
 			platform: platformOption,
 			navigatorImpl,
+			standardMapping,
 		})
 		const state = {
 			index: raw.index,
@@ -1021,7 +1022,7 @@ export function createLuxPad(options = {}) {
 	}
 
 	const setDatabase = nextDatabase => {
-		database = nextDatabase
+		database = normalizeDatabase(nextDatabase)
 		for (const state of controllerStates.values()) {
 			const raw = state.currentRaw
 			if (!raw) continue
@@ -1031,6 +1032,7 @@ export function createLuxPad(options = {}) {
 				definitions,
 				platform: platformOption,
 				navigatorImpl,
+				standardMapping,
 			})
 			state.descriptor = descriptor
 			state.baseMapping = descriptor.mapping

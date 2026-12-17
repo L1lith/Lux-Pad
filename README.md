@@ -4,6 +4,8 @@ Controller recognition, canonical input mappings, haptics, and manual remapping 
 
 - Normalizes controllers to the W3C Standard Gamepad layout.
 - Ships a compact, generated copy of [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) (2,300+ mappings).
+- Loads custom controller mappings from GameControllerDB TXT files, the compact JSON database format, or declarative controller definitions.
+- Provides a mapping-free `lux-pad/custom` entry point for tree-shakable bundles that only include the mappings you supply.
 - Uses lazy Proxy-backed controller objects: reading an input only calls `navigator.getGamepads()` when the snapshot is stale.
 - Supports live hardware remapping with input capture, conflict handling, versioned profiles, and JSON import/export.
 - Includes declarative built-ins for Xbox 360/XInput, Nintendo Switch GameCube-style Fight Pads, and the Mayflash Wii Remote.
@@ -16,11 +18,21 @@ Controller recognition, canonical input mappings, haptics, and manual remapping 
 npm install lux-pad
 ```
 
-The default entry point includes the bundled SDL database. For a smaller bundle without it:
+Choose the entry point that matches how much mapping data you want bundled:
+
+| Import | SDL database | Built-in definitions | Standard W3C mapping | Best for |
+| --- | --- | --- | --- | --- |
+| `lux-pad` | Yes | Yes | Yes | Default, works out of the box |
+| `lux-pad/core` | No | Yes | Yes | Smaller bundle, still recognizes built-in controllers |
+| `lux-pad/custom` | No | No | Opt-in via `standardMapping: true` | Smallest bundle; supply your own mappings |
 
 ```js
-import { createLuxPad } from "lux-pad/core"
+import { createLuxPad } from "lux-pad" // full bundled database
+// import { createLuxPad } from "lux-pad/core" // built-ins, no SDL database
+// import { createLuxPad } from "lux-pad/custom" // no mappings loaded
 ```
+
+`lux-pad/custom` loads no controller mappings by default. Standard-mapped controllers are only recognized if you pass `standardMapping: true`, and non-standard controllers require a custom `database` or `definitions` option.
 
 ## Quick start
 
@@ -158,8 +170,9 @@ There is no background `setInterval` by default. Reading any controller property
 | `sampleInterval` | `16` | Minimum milliseconds between snapshots. `0` samples on every read. |
 | `refreshRate` | — | Legacy alias for `sampleInterval`. |
 | `deadzone` | `0.12` | Radial stick deadzone, from `0` to `<1`. |
-| `database` | bundled SDL DB | SDL compact DB object, raw `GameControllerDB` text, parsed entries, or `null`. |
-| `definitions` | `[]` | Custom controller definitions checked before built-ins. |
+| `database` | bundled SDL DB (`null` for `core`/`custom`) | SDL compact DB object or JSON string, raw `GameControllerDB` TXT, parsed entries array, `{ entries }` / `{ database }` wrapper, or `null`. |
+| `definitions` | `[]` | Custom controller definitions as an array, single definition, `{ definitions }` / `{ controllers }` wrapper, or JSON string. Checked before built-ins. |
+| `standardMapping` | `true` (`false` for `lux-pad/custom`) | Use the W3C standard layout when `gamepad.mapping === "standard"`. |
 | `platform` | detected | Override platform detection. |
 | `navigator` | `globalThis.navigator` | Inject a navigator implementation for tests or non-browser environments. |
 | `window` | `globalThis.window` | Inject a window implementation for connection events. |
@@ -255,12 +268,72 @@ Built-in metadata and special features (for example the Wii Remote nunchuk and a
 
 ### Custom or updated databases
 
+The `database` option accepts any of these formats:
+
+1. **GameControllerDB TXT** — the original `gamecontrollerdb.txt` text format.
+2. **Compact JSON** — a JSON string or imported object in Lux Pad's compact database format.
+3. **Entries array** — the objects returned by `parseGameControllerDB()`, or plain entries with `guid`, `name`, `platform`, and `mapString` / `mapping` / `tokens`.
+4. **Wrapper objects** — `{ entries: [...] }` or `{ database: ... }`.
+
+`lux.setDatabase(...)` accepts the same formats at runtime and re-resolves connected controllers.
+
+#### GameControllerDB TXT
+
 ```js
-import { createLuxPad, parseGameControllerDB } from "lux-pad"
+import { createLuxPad } from "lux-pad"
 
 const text = await (await fetch("/gamecontrollerdb.txt")).text()
-const database = parseGameControllerDB(text)
-const lux = createLuxPad({ database })
+const lux = createLuxPad({ database: text })
+```
+
+Passing `database: null` disables all SDL database lookups for that instance.
+
+#### Compact JSON database format
+
+```json
+{
+  "meta": {
+    "source": "custom",
+    "rows": 1,
+    "uniqueMappings": 1
+  },
+  "platforms": ["Windows"],
+  "names": ["My Controller"],
+  "maps": ["a:b0,b:b1,leftx:a0,lefttrigger:a2"],
+  "rows": [["03000000aaaa0000bbbb000000000000", 0, 0, 0]]
+}
+```
+
+Each row is `[guid, nameIndex, platformIndex, mappingIndex]` referencing the `names`, `platforms`, and `maps` arrays.
+
+```js
+import customDatabase from "./my-controllers.json" with { type: "json" }
+import { createLuxPad } from "lux-pad"
+
+const lux = createLuxPad({ database: customDatabase })
+```
+
+JSON text is accepted too, so you can load it with `fetch()`:
+
+```js
+const text = await (await fetch("/my-controllers.json")).text()
+const lux = createLuxPad({ database: text })
+```
+
+Convert or validate databases at runtime:
+
+```js
+import {
+	parseMappingDatabase,
+	serializeMappingDatabase,
+	parseGameControllerDB,
+	generateCompactDatabase,
+} from "lux-pad"
+
+const compactFromText = parseMappingDatabase(txt)
+const compactFromEntries = parseMappingDatabase(parseGameControllerDB(txt))
+const compactFromJson = parseMappingDatabase(jsonText)
+const json = serializeMappingDatabase(compactFromText, 2)
 ```
 
 Or generate a compact database module at build time:
@@ -271,10 +344,24 @@ import { generateCompactDatabase } from "lux-pad"
 const compact = generateCompactDatabase(text, { fetchedAt: new Date().toISOString() })
 ```
 
+#### Using the mapping-free entry point
+
+```js
+import { createLuxPad } from "lux-pad/custom"
+
+const lux = createLuxPad({
+	database: customTxtOrJson,
+	// standardMapping: true // optional: enable the W3C standard layout
+})
+```
+
+`lux-pad/custom` includes no bundled SDL database and no built-in controller definitions. Add your own `database`, `definitions`, or both. Its parser/matcher utilities are included, so TXT and compact JSON loading behave the same as in the full build.
+
 SDL exports:
 
-- `SDL_DATABASE`, `SDL_DB_META`
+- `SDL_DATABASE`, `SDL_DB_META` (full entry only)
 - `SDL_TO_CANONICAL`, `parseSDLToken`, `parseMappingString`, `parseGameControllerDB`, `generateCompactDatabase`
+- `parseMappingDatabase`, `serializeMappingDatabase`, `normalizeDatabase`
 - `parseGamepadId`, `createFingerprint`, `detectPlatform`, `normalizeControllerName`, `resolveSdlMapping`
 
 ## Action mappings
@@ -487,12 +574,54 @@ const lux = createLuxPad({
 
 Definition fields: `type` (required), `match` (string or RegExp, required), `mapping`, `details`, `extraButtons`, `features`, and `unresolved`.
 
+### JSON controller definitions
+
+Definitions can also be loaded from JSON. In JSON, `match` must be a string (RegExp and `features` functions are JavaScript-only):
+
+```json
+{
+  "controllers": [
+    {
+      "type": "my controller",
+      "match": "My Controller",
+      "details": { "manufacturer": "Acme" },
+      "extraButtons": { "turbo": 8 },
+      "mapping": {
+        "a": { "type": "button", "index": 0 },
+        "b": { "type": "button", "index": 1 },
+        "leftStickX": { "type": "axis", "index": 0 },
+        "leftStickY": { "type": "axis", "index": 1 }
+      }
+    }
+  ]
+}
+```
+
+```js
+import definitions from "./my-definitions.json" with { type: "json" }
+import { createLuxPad, parseControllerDefinitions } from "lux-pad"
+
+const lux = createLuxPad({ definitions })
+// Also validated/normalized explicitly:
+const parsed = parseControllerDefinitions(definitions)
+```
+
+Accepted definition inputs for the `definitions` option and `parseControllerDefinitions()`:
+
+- An array of definition objects
+- `{ definitions: [...] }` or `{ controllers: [...] }`
+- A single definition object
+- A JSON string containing any of the above
+
+Custom definitions work with any entry point. With `lux-pad/custom`, they are the only mappings loaded unless you also pass `database` or `standardMapping: true`.
+
 ## Browser bundles
 
-The package ships four bundles in `dist/`:
+The package ships five bundles in `dist/`:
 
 - `dist/index.js` — ESM bundle including the SDL database (`import ... from "lux-pad"`).
-- `dist/core.js` — ESM bundle without the SDL database (`import ... from "lux-pad/core"`).
+- `dist/core.js` — ESM bundle without the SDL database, with built-in definitions (`import ... from "lux-pad/core"`).
+- `dist/custom.js` — ESM bundle without the SDL database or built-in definitions (`import ... from "lux-pad/custom"`).
 - `dist/lux_bundle.js` — unminified IIFE that exposes the global `Lux`.
 - `dist/lux-pad.min.js` — minified IIFE that exposes the global `Lux`.
 

@@ -11,6 +11,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./core": "./dist/core.js",
+    "./custom": "./dist/custom.js",
     "./package.json": "./package.json"
   },
   "files": [

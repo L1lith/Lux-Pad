@@ -1,4 +1,17 @@
-export { createLuxPad } from "./pad/createPad.js"
+import { createLuxPad as createBaseLuxPad } from "./pad/createPad.js"
+import { normalizeDefinitions } from "./input/resolve.js"
+import { BUILTIN_DEFINITIONS } from "./controllers/builtins.js"
+
+export function createLuxPad(options = {}) {
+	const normalized =
+		typeof options === "object" && options !== null && !Array.isArray(options) ? options : {}
+	const customDefinitions = normalizeDefinitions(normalized.definitions)
+	return createBaseLuxPad({
+		...normalized,
+		definitions: [...customDefinitions, ...BUILTIN_DEFINITIONS],
+	})
+}
+
 export {
 	ALL_CANONICAL_INPUTS,
 	ANALOG_INPUTS,
@@ -11,7 +24,9 @@ export {
 } from "./input/canonical.js"
 export { bindingError, bindingsConflict, isBinding, normalizeBinding } from "./input/bindings.js"
 export { evaluateInput } from "./input/evaluate.js"
+export { normalizeDefinitions } from "./input/resolve.js"
 export { BUILTIN_DEFINITIONS } from "./controllers/builtins.js"
+export { parseControllerDefinitions } from "./controllers/definitions.js"
 export {
 	SDL_TO_CANONICAL,
 	parseSDLToken,
@@ -19,6 +34,11 @@ export {
 	parseGameControllerDB,
 	generateCompactDatabase,
 } from "./sdl/parser.js"
+export {
+	parseMappingDatabase,
+	serializeMappingDatabase,
+	normalizeDatabase,
+} from "./sdl/database.js"
 export {
 	createFingerprint,
 	detectPlatform,

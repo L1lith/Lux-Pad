@@ -32,6 +32,12 @@ await Promise.all([
 	}),
 	build({
 		...common,
+		entryPoints: [path.join(rootDir, "source/custom.js")],
+		format: "esm",
+		outfile: path.join(outputDir, "custom.js"),
+	}),
+	build({
+		...common,
 		entryPoints: [path.join(rootDir, "source/index.js")],
 		format: "iife",
 		globalName: "Lux",
@@ -47,4 +53,4 @@ await Promise.all([
 	}),
 ])
 
-console.log("Built dist/index.js, dist/core.js, dist/lux_bundle.js and dist/lux-pad.min.js")
+console.log("Built dist/index.js, dist/core.js, dist/custom.js, dist/lux_bundle.js and dist/lux-pad.min.js")

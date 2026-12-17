@@ -21,6 +21,7 @@ test("package manifest is ready for publishing", () => {
 	assert.equal(packageData.jsdelivr, "./dist/lux-pad.min.js")
 	assert.equal(packageData.exports["."], "./dist/index.js")
 	assert.equal(packageData.exports["./core"], "./dist/core.js")
+	assert.equal(packageData.exports["./custom"], "./dist/custom.js")
 	assert.equal(packageData.exports["./package.json"], "./package.json")
 	assert.equal(packageData.sideEffects, false)
 	assert.equal(packageData.publishConfig.access, "public")
@@ -57,10 +58,25 @@ test("required publishing files exist and notices contain attribution", () => {
 		"scripts/update-sdl-db.js",
 		"source/index.js",
 		"source/core.js",
+		"source/custom.js",
+		"source/sdl/database.js",
+		"source/controllers/definitions.js",
 		"vite.config.js",
 	]) {
 		assert.ok(fs.existsSync(path.join(rootDir, file)), `${file} should exist`)
 	}
+	const buildScript = fs.readFileSync(path.join(rootDir, "scripts/build.js"), "utf8")
+	assert.match(buildScript, /source\/custom\.js/)
+	assert.match(buildScript, /dist\/custom\.js|"custom\.js"/)
+	const customSource = fs.readFileSync(path.join(rootDir, "source/custom.js"), "utf8")
+	assert.doesNotMatch(customSource, /sdl\/generated\.js/)
+	assert.doesNotMatch(customSource, /controllers\/builtins\.js/)
+	const customSourceDeps = [
+		fs.readFileSync(path.join(rootDir, "source/pad/createPad.js"), "utf8"),
+		fs.readFileSync(path.join(rootDir, "source/input/resolve.js"), "utf8"),
+		fs.readFileSync(path.join(rootDir, "source/sdl/matcher.js"), "utf8"),
+	].join("\n")
+	assert.doesNotMatch(customSourceDeps, /controllers\/builtins\.js|sdl\/generated\.js/)
 	const license = fs.readFileSync(path.join(rootDir, "LICENSE"), "utf8")
 	assert.match(license, /MIT License/)
 	assert.match(license, /L1lith/)
@@ -74,6 +90,9 @@ test("required publishing files exist and notices contain attribution", () => {
 	assert.match(readme, /toJSON/)
 	assert.match(readme, /Manual remapping/)
 	assert.match(readme, /npm publish/)
+	assert.match(readme, /lux-pad\/custom/)
+	assert.match(readme, /parseMappingDatabase/)
+	assert.match(readme, /parseControllerDefinitions/)
 })
 
 test("core entry point works without bundling the SDL database", () => {
