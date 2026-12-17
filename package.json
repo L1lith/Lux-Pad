@@ -1,12 +1,34 @@
 {
   "name": "lux-pad",
-  "version": "0.1.6",
-  "description": "Advanced controller recognition",
-  "main": "./index.js",
+  "version": "0.2.0",
+  "description": "Controller recognition, canonical input mappings, and remapping for the browser Gamepad API",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "unpkg": "./dist/lux-pad.min.js",
+  "jsdelivr": "./dist/lux-pad.min.js",
   "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.js",
+    "./core": "./dist/core.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "scripts": {
-    "build": "node ./scripts/build",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "node ./scripts/build.js",
+    "predev": "npm run build",
+    "dev": "vite",
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage",
+    "verify": "npm test && npm run build",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test",
+    "update-db": "node ./scripts/update-sdl-db.js"
   },
   "repository": {
     "type": "git",
@@ -15,22 +37,30 @@
   "keywords": [
     "gamepad",
     "controller",
-    "web",
-    "api"
+    "gamepad-api",
+    "browser",
+    "remapping",
+    "sdl",
+    "gamecontrollerdb",
+    "input"
   ],
   "author": "L1lith",
   "license": "MIT",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "bugs": {
     "url": "https://github.com/L1lith/Lux-Pad/issues"
   },
   "homepage": "https://github.com/L1lith/Lux-Pad#readme",
   "dependencies": {
-    "auto-bind": "^2.0.0",
-    "deep-equal": "^1.0.1"
+    "sandhands": "^1.8.9"
   },
   "devDependencies": {
-    "babel-eslint": "^10.0.1",
-    "eslint": "^5.13.0",
-    "fs-extra": "^10.1.0"
+    "esbuild": "^0.28.2",
+    "vite": "^8.4.4"
   }
 }

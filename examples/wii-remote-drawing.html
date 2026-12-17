@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html>
 	<head>
+		<meta charset="utf-8" />
+		<title>Lux Pad - Wii Remote Drawing</title>
 		<script src="/dist/lux_bundle.js"></script>
 		<style>
 			#aiming {
@@ -15,30 +17,30 @@
 	<body>
 		<canvas width="1000" height="1000" id="aiming"></canvas>
 		<script>
-			const { LuxPad } = window.Lux
+			const { createLuxPad } = window.Lux
 			function getRandomColor() {
 				const letters = "0123456789ABCDEF"
 				let color = "#"
-				for (var i = 0; i < 6; i++) {
-					color += letters[Math.floor(Math.random() * 16)]
-				}
+				for (let i = 0; i < 6; i++) color += letters[Math.floor(Math.random() * 16)]
 				return color
 			}
 
 			const canvas = document.getElementById("aiming")
 			const context = canvas.getContext("2d")
-			const lux = new LuxPad({ refreshRate: 15 })
-			const remote = lux.controllers[3]
-			if (!remote) throw new Error("Could not find the wii remote")
+			const lux = createLuxPad({ refreshRate: 15 })
 			const drawings = []
+			let remote = lux.findController({ type: "wii remote" })
+
 			setInterval(() => {
+				if (!remote || !remote.connected) remote = lux.findController({ type: "wii remote" })
+				if (!remote) return
 				const { x, y, aiming } = remote.aim
 				context.fillStyle = "white"
 				context.fillRect(0, 0, canvas.width, canvas.height)
 				if (aiming === true) {
 					context.fillStyle = "black"
 					context.fillRect((x + 1) * (canvas.width / 2) - 10, (y + 1) * (canvas.height / 2) - 10, 20, 20)
-					if (remote.buttons.A.pressed === true) {
+					if (remote.buttons.a === true) {
 						drawings.push([x, y, getRandomColor()])
 					}
 				}
