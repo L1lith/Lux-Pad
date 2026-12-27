@@ -22,7 +22,7 @@ export function readGamepads(navigatorImpl) {
 	const snapshots = []
 	for (let i = 0; i < list.length; i++) {
 		const gamepad = list[i]
-		if (!gamepad) continue
+		if (!gamepad || gamepad.connected === false) continue
 		snapshots.push(toSnapshot(gamepad, i))
 	}
 	return snapshots
