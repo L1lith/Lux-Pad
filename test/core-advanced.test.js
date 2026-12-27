@@ -183,6 +183,36 @@ test("window gamepad events trigger connection lifecycle", async () => {
 	assert.deepEqual(disconnected, [gamepad.id])
 })
 
+test("polling disconnects a gamepad still listed with connected: false", () => {
+	const { lux, addGamepad } = setupPad()
+	const gamepad = addGamepad(makeGamepad())
+	const other = addGamepad(makeGamepad({ index: 2, id: "Other" }))
+	delete other.connected
+	setButton(gamepad, 0, true)
+	setAxis(gamepad, 0, 1)
+	const [controller, second] = lux.controllers
+	assert.equal(controller.buttons.a, true)
+	assert.equal(controller.sticks.left.x, 1)
+
+	const disconnected = []
+	lux.on("disconnect", pad => disconnected.push(pad.index))
+	gamepad.connected = false
+	lux.refresh()
+	assert.deepEqual(lux.controllers.map(pad => pad.index), [2])
+	assert.equal(lux.controllers[0], second)
+	assert.equal(controller.connected, false)
+	assert.equal(controller.buttons.a, false)
+	assert.equal(controller.sticks.left.x, 0)
+	lux.refresh()
+	assert.deepEqual(disconnected, [0])
+
+	addGamepad(makeGamepad())
+	lux.refresh()
+	const replacement = lux.findController({ index: 0 })
+	assert.notEqual(replacement, controller)
+	assert.equal(replacement.buttons.a, false)
+})
+
 test("controller replacement on the same slot emits disconnect and connect", () => {
 	const { lux, addGamepad, advance } = setupPad()
 	const events = []
